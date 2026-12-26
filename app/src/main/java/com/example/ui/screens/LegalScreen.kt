@@ -158,7 +158,7 @@ fun LegalScreen(
                         item {
                             LegalSectionCard(
                                 title = "5. Eliminación de cuenta y datos",
-                                body = "Puedes eliminar tu cuenta y tus datos personales en cualquier momento desde Configuración → Eliminar cuenta y datos. Al confirmar, borramos tu perfil, correo privado, tokens de notificaciones, bloqueos, publicaciones y servicios asociados tanto en tu dispositivo como en la nube. También puedes escribir a srmakvtuber@gmail.com para asistencia adicional."
+                                body = "Puedes eliminar tu cuenta y tus datos personales en cualquier momento desde Configuración → Eliminar cuenta y datos. Al confirmar, borramos tu perfil, correo privado, tokens de notificaciones, bloqueos, publicaciones y servicios asociados tanto en tu dispositivo como en la nube. También puedes escribir a schwarmak.dev@gmail.com para asistencia adicional."
                             )
                         }
                     } else {
@@ -189,7 +189,7 @@ fun LegalScreen(
                         item {
                             LegalSectionCard(
                                 title = "5. Contacto y cambios",
-                                body = "Podemos actualizar estos términos o la política de privacidad para mejorar la seguridad y cumplir con los requisitos de Google Play. Para dudas, reclamos o solicitudes de datos, contacta a srmakvtuber@gmail.com."
+                                body = "Podemos actualizar estos términos o la política de privacidad para mejorar la seguridad y cumplir con los requisitos de Google Play. Para dudas, reclamos o solicitudes de datos, contacta a schwarmak.dev@gmail.com."
                             )
                         }
                     }
