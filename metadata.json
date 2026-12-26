@@ -1,0 +1,6 @@
+{
+  "name": "Vigilia",
+  "description": "Red social comunitaria editorial para practicantes: apuntes, rituales, grupos con chat y cálculo lunar local.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <!-- Durable user data lives in Firebase Firestore/Storage; exclude local caches and session state -->
+        <exclude domain="database" path="vigilia_community.db" />
+        <exclude domain="database" path="vigilia_community.db-shm" />
+        <exclude domain="database" path="vigilia_community.db-wal" />
+        <exclude domain="file" path="datastore" />
+        <exclude domain="sharedpref" path="com.google.android.gms.appid.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="database" path="vigilia_community.db" />
+        <exclude domain="database" path="vigilia_community.db-shm" />
+        <exclude domain="database" path="vigilia_community.db-wal" />
+        <exclude domain="file" path="datastore" />
+        <exclude domain="sharedpref" path="com.google.android.gms.appid.xml" />
+    </device-transfer>
+</data-extraction-rules>

@@ -1,0 +1,21 @@
+{
+  "name": "vigilia-password-reset-functions",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cloud Functions (2nd Gen) para recuperación segura de contraseña con código OTP de 6 dígitos vía Resend o Brevo.",
+  "engines": {
+    "node": "20"
+  },
+  "main": "index.js",
+  "scripts": {
+    "check": "node --check index.js",
+    "serve": "firebase emulators:start --only functions",
+    "deploy": "firebase deploy --only functions",
+    "logs": "firebase functions:log"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.2",
+    "firebase-functions": "^6.2.0",
+    "resend": "^4.0.0"
+  }
+}

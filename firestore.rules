@@ -1,0 +1,542 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isRecentServerTimestamp(value) {
+      return value is timestamp && value <= request.time;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (
+          'email_verified' in request.auth.token &&
+          'email' in request.auth.token &&
+          request.auth.token.email_verified == true &&
+          request.auth.token.email == 'srmakvtuber@gmail.com'
+        )
+      );
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalTimestamp(data, field) {
+      return !(field in data) || isRecentServerTimestamp(data[field]);
+    }
+
+    // --- Validation Blueprints ---
+    function isValidPrivateUser(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        isOptionalString(data, 'email', 254) &&
+        data.alias is string && data.alias.size() >= 2 && data.alias.size() <= 40 &&
+        data.role in ['client', 'practitioner'] &&
+        isRecentServerTimestamp(data.createdAt) &&
+        isRecentServerTimestamp(data.updatedAt);
+    }
+
+    function isValidPublicProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.alias is string && data.alias.size() >= 2 && data.alias.size() <= 40 &&
+        isOptionalString(data, 'bio', 400) &&
+        isOptionalString(data, 'practice', 120) &&
+        data.role in ['client', 'practitioner'] &&
+        isOptionalString(data, 'avatarUri', 500) &&
+        isOptionalString(data, 'coverUri', 500) &&
+        data.verificationStatus in ['none', 'pending', 'verified', 'rejected'] &&
+        isOptionalString(data, 'verificationSpecialty', 120) &&
+        isOptionalString(data, 'verificationNote', 600) &&
+        isOptionalTimestamp(data, 'verifiedAt') &&
+        (!('acceptingBookings' in data) || data.acceptingBookings is bool) &&
+        (!('availabilityDays' in data) || (data.availabilityDays is list && data.availabilityDays.size() <= 7)) &&
+        (!('availabilityStart' in data) || (data.availabilityStart is int && data.availabilityStart >= 0 && data.availabilityStart <= 23)) &&
+        (!('availabilityEnd' in data) || (data.availabilityEnd is int && data.availabilityEnd >= 1 && data.availabilityEnd <= 24)) &&
+        (!('availabilityStart' in data && 'availabilityEnd' in data) || data.availabilityEnd > data.availabilityStart) &&
+        isOptionalString(data, 'availabilityNote', 200) &&
+        isOptionalString(data, 'availabilitySummary', 120) &&
+        data.isPublic is bool &&
+        isRecentServerTimestamp(data.createdAt) &&
+        isRecentServerTimestamp(data.updatedAt);
+    }
+
+    function isValidPost(data) {
+      return data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+        data.authorAlias is string && data.authorAlias.size() >= 1 && data.authorAlias.size() <= 40 &&
+        isOptionalString(data, 'authorPractice', 120) &&
+        isOptionalString(data, 'authorAvatarUri', 500) &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+        data.content is string && data.content.size() <= 3000 &&
+        (!('imageUris' in data) || (data.imageUris is list && data.imageUris.size() <= 4)) &&
+        (data.content.size() > 0 || ('imageUris' in data && data.imageUris.size() > 0)) &&
+        data.visibility == 'community' &&
+        isRecentServerTimestamp(data.createdAt) &&
+        isRecentServerTimestamp(data.updatedAt);
+    }
+
+    function isValidRitualService(data) {
+      return data.practitionerId is string && data.practitionerId.size() >= 1 && data.practitionerId.size() <= 128 &&
+        data.practitionerAlias is string && data.practitionerAlias.size() >= 1 && data.practitionerAlias.size() <= 40 &&
+        isOptionalString(data, 'practitionerPractice', 120) &&
+        isOptionalString(data, 'practitionerAvatarUri', 500) &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+        data.ritualType is string && data.ritualType.size() >= 1 && data.ritualType.size() <= 40 &&
+        isOptionalString(data, 'description', 1500) &&
+        data.priceClp is int && data.priceClp > 0 && data.priceClp <= 10000000 &&
+        data.durationMinutes is int && data.durationMinutes >= 0 && data.durationMinutes <= 480 &&
+        data.modality is string && data.modality.size() >= 1 && data.modality.size() <= 60 &&
+        data.status in ['active', 'archived'] &&
+        isRecentServerTimestamp(data.createdAt) &&
+        isRecentServerTimestamp(data.updatedAt);
+    }
+
+    function isValidRitualRequest(data) {
+      return data.serviceId is string && data.serviceId.size() >= 1 && data.serviceId.size() <= 128 &&
+        data.serviceTitle is string && data.serviceTitle.size() >= 1 && data.serviceTitle.size() <= 120 &&
+        data.ritualType is string && data.ritualType.size() >= 1 && data.ritualType.size() <= 40 &&
+        data.practitionerId is string && data.practitionerId.size() >= 1 && data.practitionerId.size() <= 128 &&
+        data.practitionerAlias is string && data.practitionerAlias.size() >= 1 && data.practitionerAlias.size() <= 40 &&
+        data.clientId is string && data.clientId.size() >= 1 && data.clientId.size() <= 128 &&
+        data.clientAlias is string && data.clientAlias.size() >= 1 && data.clientAlias.size() <= 40 &&
+        data.practitionerId != data.clientId &&
+        data.priceClp is int && data.priceClp > 0 && data.priceClp <= 10000000 &&
+        isOptionalString(data, 'note', 1000) &&
+        data.status in ['pending', 'accepted', 'completed', 'rejected'] &&
+        isRecentServerTimestamp(data.createdAt) &&
+        isRecentServerTimestamp(data.updatedAt);
+    }
+
+    function isValidDirectMessage(data) {
+      return data.conversationKey is string && data.conversationKey.size() >= 3 && data.conversationKey.size() <= 260 &&
+        data.participantUids is list && data.participantUids.size() == 2 &&
+        data.participantUids[0] is string && data.participantUids[1] is string &&
+        data.senderId in data.participantUids &&
+        data.recipientId in data.participantUids &&
+        data.senderId != data.recipientId &&
+        data.senderAlias is string && data.senderAlias.size() >= 1 && data.senderAlias.size() <= 40 &&
+        isOptionalString(data, 'senderAvatarUri', 500) &&
+        data.content is string && data.content.size() <= 2000 &&
+        isOptionalString(data, 'imageUri', 500) &&
+        isOptionalString(data, 'audioUri', 500) &&
+        (!('audioDurationMs' in data) || (data.audioDurationMs is int && data.audioDurationMs >= 0 && data.audioDurationMs <= 180000)) &&
+        (
+          data.content.size() > 0 ||
+          ('imageUri' in data && data.imageUri.size() > 0) ||
+          ('audioUri' in data && data.audioUri.size() > 0)
+        ) &&
+        isOptionalString(data, 'replyToMessageId', 128) &&
+        isOptionalString(data, 'replyToSenderAlias', 40) &&
+        isOptionalString(data, 'replyToPreview', 160) &&
+        data.readByRecipient is bool &&
+        isRecentServerTimestamp(data.createdAt) &&
+        isOptionalTimestamp(data, 'editedAt');
+    }
+
+    function isValidModerationReport(data) {
+      return data.reporterId is string && data.reporterId.size() >= 1 && data.reporterId.size() <= 128 &&
+        data.reporterAlias is string && data.reporterAlias.size() >= 1 && data.reporterAlias.size() <= 40 &&
+        data.targetType in ['post', 'comment', 'message', 'dm_message', 'ritual_service', 'user'] &&
+        data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
+        data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 160 &&
+        isOptionalString(data, 'details', 1000) &&
+        data.status in ['pending', 'reviewed', 'actioned', 'dismissed'] &&
+        isOptionalString(data, 'resolutionNote', 500) &&
+        isOptionalString(data, 'resolvedByUid', 128) &&
+        isRecentServerTimestamp(data.createdAt) &&
+        isOptionalTimestamp(data, 'resolvedAt');
+    }
+
+    function isValidVerificationRequest(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.alias is string && data.alias.size() >= 2 && data.alias.size() <= 40 &&
+        data.specialty is string && data.specialty.size() >= 2 && data.specialty.size() <= 120 &&
+        isOptionalString(data, 'note', 600) &&
+        data.status in ['pending', 'verified', 'rejected'] &&
+        isOptionalString(data, 'reviewNote', 500) &&
+        isOptionalString(data, 'reviewedByUid', 128) &&
+        isRecentServerTimestamp(data.createdAt) &&
+        isRecentServerTimestamp(data.updatedAt) &&
+        isOptionalTimestamp(data, 'reviewedAt');
+    }
+
+    // --- Admin Registry (read-only from client; manage in Firebase Console / Admin SDK) ---
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow write: if false;
+    }
+
+    // --- Private Users (PII isolated: email visible only to owner or admin) ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'alias', 'role', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'alias', 'role', 'createdAt', 'updatedAt']) &&
+                       isValidPrivateUser(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidPrivateUser(incoming()) &&
+                       (isOwner(userId) || isAdmin()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['email', 'alias', 'role', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      // Strictly owner-only blocked users list (also read by Cloud Functions Admin SDK)
+      match /blockedUsers/{blockedId} {
+        allow read: if isOwner(userId) && isValidId(blockedId);
+        allow create, update: if isOwner(userId) &&
+                                 isValidId(blockedId) &&
+                                 incoming().blockedId == blockedId &&
+                                 incoming().keys().hasAll(['blockedId', 'alias', 'createdAt']) &&
+                                 incoming().keys().hasOnly(['blockedId', 'alias', 'practice', 'createdAt']) &&
+                                 isOptionalString(incoming(), 'alias', 40) &&
+                                 isOptionalString(incoming(), 'practice', 120) &&
+                                 isRecentServerTimestamp(incoming().createdAt);
+        allow delete: if isOwner(userId) && isValidId(blockedId);
+      }
+
+      // Strictly owner-only FCM push tokens
+      match /fcmTokens/{tokenId} {
+        allow read: if isOwner(userId) && isValidId(tokenId);
+        allow create, update: if isOwner(userId) &&
+                                 isValidId(tokenId) &&
+                                 incoming().token is string &&
+                                 incoming().token.size() >= 10 &&
+                                 incoming().token.size() <= 4096 &&
+                                 incoming().platform in ['android', 'ios', 'web'] &&
+                                 incoming().keys().hasOnly(['token', 'platform', 'updatedAt']) &&
+                                 isRecentServerTimestamp(incoming().updatedAt);
+        allow delete: if isOwner(userId) && isValidId(tokenId);
+      }
+    }
+
+    // --- Public Profiles (Zero PII; users cannot self-verify) ---
+    match /public_profiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn() && existing().isPublic == true;
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().verificationStatus == 'none' &&
+                       incoming().isPublic == true &&
+                       incoming().keys().hasAll(['userId', 'alias', 'role', 'verificationStatus', 'isPublic', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'alias', 'bio', 'practice', 'role', 'avatarUri', 'coverUri', 'verificationStatus', 'verificationSpecialty', 'verificationNote', 'verifiedAt', 'acceptingBookings', 'availabilityDays', 'availabilityStart', 'availabilityEnd', 'availabilityNote', 'availabilitySummary', 'isPublic', 'createdAt', 'updatedAt']) &&
+                       isValidPublicProfile(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidPublicProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['verificationStatus', 'verificationSpecialty', 'verificationNote', 'verifiedAt', 'updatedAt'])) ||
+                         (isOwner(userId) &&
+                           incoming().verificationStatus == existing().verificationStatus &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['alias', 'bio', 'practice', 'role', 'avatarUri', 'coverUri', 'acceptingBookings', 'availabilityDays', 'availabilityStart', 'availabilityEnd', 'availabilityNote', 'availabilitySummary', 'isPublic', 'updatedAt'])) ||
+                         (isOwner(userId) &&
+                           incoming().role == 'practitioner' &&
+                           existing().verificationStatus != 'verified' &&
+                           incoming().verificationStatus == 'pending' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['verificationStatus', 'verificationSpecialty', 'verificationNote', 'updatedAt']))
+                       );
+      allow delete: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    // --- Community Posts ---
+    match /posts/{postId} {
+      allow get: if isSignedIn() && isValidId(postId);
+      allow list: if isSignedIn() && existing().visibility == 'community';
+      allow create: if isSignedIn() &&
+                       isValidId(postId) &&
+                       incoming().authorId == request.auth.uid &&
+                       incoming().keys().hasAll(['authorId', 'authorAlias', 'category', 'content', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['authorId', 'authorAlias', 'authorPractice', 'authorAvatarUri', 'category', 'content', 'imageUris', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isValidPost(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(postId) &&
+                       isValidPost(incoming()) &&
+                       (existing().authorId == request.auth.uid || isAdmin()) &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['authorAlias', 'authorPractice', 'authorAvatarUri', 'category', 'content', 'imageUris', 'visibility', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(postId) && (existing().authorId == request.auth.uid || isAdmin());
+
+      match /likes/{userId} {
+        allow read: if isSignedIn() && isValidId(postId);
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         incoming().postId == postId &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasOnly(['postId', 'userId', 'createdAt']) &&
+                         isRecentServerTimestamp(incoming().createdAt);
+        allow delete: if isOwner(userId) && isValidId(userId);
+      }
+
+      match /comments/{commentId} {
+        allow read: if isSignedIn() && isValidId(postId);
+        allow create: if isSignedIn() &&
+                         isValidId(commentId) &&
+                         incoming().postId == postId &&
+                         incoming().authorId == request.auth.uid &&
+                         incoming().content is string &&
+                         incoming().content.size() >= 1 &&
+                         incoming().content.size() <= 1200 &&
+                         incoming().keys().hasAll(['postId', 'authorId', 'authorAlias', 'content', 'createdAt']) &&
+                         incoming().keys().hasOnly(['postId', 'authorId', 'authorAlias', 'authorAvatarUri', 'content', 'createdAt']) &&
+                         isRecentServerTimestamp(incoming().createdAt);
+        allow delete: if isSignedIn() && isValidId(commentId) && (existing().authorId == request.auth.uid || isAdmin());
+      }
+    }
+
+    // --- Community Groups, Members & Group Chat Messages ---
+    match /groups/{groupId} {
+      allow get: if isSignedIn() && isValidId(groupId);
+      allow list: if isSignedIn() && existing().visibility == 'community';
+      allow create: if isSignedIn() &&
+                       isValidId(groupId) &&
+                       incoming().adminId == request.auth.uid &&
+                       incoming().visibility == 'community' &&
+                       incoming().name is string && incoming().name.size() >= 2 && incoming().name.size() <= 80 &&
+                       isOptionalString(incoming(), 'description', 500) &&
+                       isOptionalString(incoming(), 'focus', 60) &&
+                       incoming().isApprovalRequired is bool &&
+                       incoming().keys().hasAll(['name', 'isApprovalRequired', 'adminId', 'adminAlias', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'description', 'focus', 'isApprovalRequired', 'adminId', 'adminAlias', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isRecentServerTimestamp(incoming().createdAt) &&
+                       isRecentServerTimestamp(incoming().updatedAt);
+      allow update: if isSignedIn() &&
+                       isValidId(groupId) &&
+                       (existing().adminId == request.auth.uid || isAdmin()) &&
+                       incoming().adminId == existing().adminId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'focus', 'isApprovalRequired', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(groupId) && (existing().adminId == request.auth.uid || isAdmin());
+
+      match /members/{memberUid} {
+        allow read: if isSignedIn() && isValidId(groupId);
+        allow create, update: if isSignedIn() &&
+                                 isValidId(memberUid) &&
+                                 incoming().groupId == groupId &&
+                                 incoming().userId == memberUid &&
+                                 incoming().status in ['pending', 'active'] &&
+                                 incoming().role in ['member', 'admin'] &&
+                                 (
+                                   get(/databases/$(database)/documents/groups/$(groupId)).data.adminId == request.auth.uid ||
+                                   isAdmin() ||
+                                   (
+                                     isOwner(memberUid) &&
+                                     incoming().role == 'member' &&
+                                     (
+                                       incoming().status == 'pending' ||
+                                       get(/databases/$(database)/documents/groups/$(groupId)).data.isApprovalRequired == false
+                                     )
+                                   )
+                                 );
+        allow delete: if isSignedIn() &&
+                         isValidId(memberUid) &&
+                         (
+                           isOwner(memberUid) ||
+                           get(/databases/$(database)/documents/groups/$(groupId)).data.adminId == request.auth.uid ||
+                           isAdmin()
+                         );
+      }
+
+      match /messages/{messageId} {
+        allow read: if isSignedIn() && isValidId(groupId);
+        allow create: if isSignedIn() &&
+                         isValidId(messageId) &&
+                         incoming().groupId == groupId &&
+                         incoming().senderId == request.auth.uid &&
+                         incoming().content is string && incoming().content.size() <= 2000 &&
+                         isOptionalString(incoming(), 'imageUri', 500) &&
+                         isOptionalString(incoming(), 'audioUri', 500) &&
+                         (!('audioDurationMs' in incoming()) || (incoming().audioDurationMs is int && incoming().audioDurationMs >= 0 && incoming().audioDurationMs <= 180000)) &&
+                         (
+                           incoming().content.size() > 0 ||
+                           ('imageUri' in incoming() && incoming().imageUri.size() > 0) ||
+                           ('audioUri' in incoming() && incoming().audioUri.size() > 0)
+                         ) &&
+                         isRecentServerTimestamp(incoming().createdAt);
+        allow update: if isSignedIn() &&
+                         isValidId(messageId) &&
+                         incoming().senderId == existing().senderId &&
+                         incoming().groupId == existing().groupId &&
+                         (
+                           (existing().senderId == request.auth.uid &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['content', 'editedAt'])) ||
+                           (get(/databases/$(database)/documents/groups/$(groupId)).data.adminId == request.auth.uid &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['isPinned']))
+                         );
+        allow delete: if isSignedIn() &&
+                         isValidId(messageId) &&
+                         (
+                           existing().senderId == request.auth.uid ||
+                           get(/databases/$(database)/documents/groups/$(groupId)).data.adminId == request.auth.uid ||
+                           isAdmin()
+                         );
+      }
+    }
+
+    // --- Ritual / Provider Services ---
+    match /ritual_services/{serviceId} {
+      allow get: if isSignedIn() && isValidId(serviceId);
+      allow list: if isSignedIn() && existing().status == 'active';
+      allow create: if isSignedIn() &&
+                       isValidId(serviceId) &&
+                       incoming().practitionerId == request.auth.uid &&
+                       incoming().keys().hasAll(['practitionerId', 'practitionerAlias', 'title', 'ritualType', 'priceClp', 'durationMinutes', 'modality', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['practitionerId', 'practitionerAlias', 'practitionerPractice', 'practitionerAvatarUri', 'title', 'ritualType', 'description', 'priceClp', 'durationMinutes', 'modality', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidRitualService(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(serviceId) &&
+                       isValidRitualService(incoming()) &&
+                       (existing().practitionerId == request.auth.uid || isAdmin()) &&
+                       incoming().practitionerId == existing().practitionerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['practitionerAlias', 'practitionerPractice', 'practitionerAvatarUri', 'title', 'ritualType', 'description', 'priceClp', 'durationMinutes', 'modality', 'status', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(serviceId) && (existing().practitionerId == request.auth.uid || isAdmin());
+    }
+
+    // --- Direct Hiring / Ritual Requests ---
+    match /ritual_requests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId) && (
+        existing().clientId == request.auth.uid ||
+        existing().practitionerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().clientId == request.auth.uid ||
+        existing().practitionerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isSignedIn() &&
+                       isValidId(requestId) &&
+                       incoming().clientId == request.auth.uid &&
+                       incoming().status == 'pending' &&
+                       incoming().keys().hasAll(['serviceId', 'serviceTitle', 'ritualType', 'practitionerId', 'practitionerAlias', 'clientId', 'clientAlias', 'priceClp', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['serviceId', 'serviceTitle', 'ritualType', 'practitionerId', 'practitionerAlias', 'clientId', 'clientAlias', 'priceClp', 'note', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidRitualRequest(incoming()) &&
+                       exists(/databases/$(database)/documents/ritual_services/$(incoming().serviceId));
+      allow update: if isSignedIn() &&
+                       isValidId(requestId) &&
+                       isValidRitualRequest(incoming()) &&
+                       incoming().clientId == existing().clientId &&
+                       incoming().practitionerId == existing().practitionerId &&
+                       incoming().serviceId == existing().serviceId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (existing().practitionerId == request.auth.uid &&
+                           !(existing().status in ['completed', 'rejected']) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+                       );
+      allow delete: if isAdmin();
+    }
+
+    // --- Direct Messages (strictly 2-participant access) ---
+    match /direct_messages/{messageId} {
+      allow get: if isSignedIn() && isValidId(messageId) && (request.auth.uid in existing().participantUids);
+      allow list: if isSignedIn() && (request.auth.uid in existing().participantUids);
+      allow create: if isSignedIn() &&
+                       isValidId(messageId) &&
+                       incoming().senderId == request.auth.uid &&
+                       incoming().readByRecipient == false &&
+                       incoming().keys().hasAll(['conversationKey', 'participantUids', 'senderId', 'recipientId', 'senderAlias', 'content', 'readByRecipient', 'createdAt']) &&
+                       incoming().keys().hasOnly(['conversationKey', 'participantUids', 'senderId', 'recipientId', 'senderAlias', 'senderAvatarUri', 'content', 'imageUri', 'audioUri', 'audioDurationMs', 'replyToMessageId', 'replyToSenderAlias', 'replyToPreview', 'readByRecipient', 'createdAt', 'editedAt']) &&
+                       isValidDirectMessage(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(messageId) &&
+                       isValidDirectMessage(incoming()) &&
+                       incoming().senderId == existing().senderId &&
+                       incoming().recipientId == existing().recipientId &&
+                       incoming().conversationKey == existing().conversationKey &&
+                       incoming().participantUids == existing().participantUids &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (existing().senderId == request.auth.uid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['content', 'editedAt'])) ||
+                         (existing().recipientId == request.auth.uid &&
+                           incoming().readByRecipient == true &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['readByRecipient']))
+                       );
+      allow delete: if isSignedIn() && isValidId(messageId) && (existing().senderId == request.auth.uid || isAdmin());
+    }
+
+    // --- Moderation Reports (admin-only listing and resolution) ---
+    match /reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && (existing().reporterId == request.auth.uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() &&
+                       isValidId(reportId) &&
+                       incoming().reporterId == request.auth.uid &&
+                       incoming().status == 'pending' &&
+                       incoming().keys().hasAll(['reporterId', 'reporterAlias', 'targetType', 'targetId', 'reason', 'status', 'createdAt']) &&
+                       incoming().keys().hasOnly(['reporterId', 'reporterAlias', 'targetType', 'targetId', 'reason', 'details', 'status', 'resolutionNote', 'resolvedByUid', 'createdAt', 'resolvedAt']) &&
+                       isValidModerationReport(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(reportId) &&
+                       isValidModerationReport(incoming()) &&
+                       isAdmin() &&
+                       incoming().reporterId == existing().reporterId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resolutionNote', 'resolvedByUid', 'resolvedAt']);
+      allow delete: if isAdmin();
+    }
+
+    // --- Practitioner Verification Requests (owner creates pending; admin lists & approves/rejects) ---
+    match /verifications/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'pending' &&
+                       incoming().keys().hasAll(['userId', 'alias', 'specialty', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'alias', 'specialty', 'note', 'status', 'reviewNote', 'reviewedByUid', 'createdAt', 'updatedAt', 'reviewedAt']) &&
+                       isValidVerificationRequest(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidVerificationRequest(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (isAdmin() &&
+                           incoming().status in ['verified', 'rejected'] &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewNote', 'reviewedByUid', 'reviewedAt', 'updatedAt'])) ||
+                         (isOwner(userId) &&
+                           incoming().status == 'pending' &&
+                           existing().status != 'verified' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['alias', 'specialty', 'note', 'status', 'updatedAt']))
+                       );
+      allow delete: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+  }
+}

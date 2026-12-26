@@ -1,0 +1,673 @@
+{
+  "entities": {
+    "PrivateUser": {
+      "title": "PrivateUser",
+      "description": "Private owner-and-admin-only user document containing PII such as email.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this account."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Private email address (never exposed in public profiles)."
+        },
+        "alias": {
+          "type": "string",
+          "description": "User display alias."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["client", "practitioner"],
+          "description": "Account role chosen by the user."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "alias", "role", "createdAt", "updatedAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Public community profile without PII (no email/phone/address).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "alias": {
+          "type": "string",
+          "description": "Public handle shown across Vigilia."
+        },
+        "bio": {
+          "type": "string",
+          "description": "Short biography."
+        },
+        "practice": {
+          "type": "string",
+          "description": "Spiritual practice or specialty."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["client", "practitioner"],
+          "description": "Account role."
+        },
+        "avatarUri": {
+          "type": "string",
+          "description": "Optional avatar drawable URI or HTTPS URL."
+        },
+        "coverUri": {
+          "type": "string",
+          "description": "Optional cover image URI or HTTPS URL."
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": ["none", "pending", "verified", "rejected"],
+          "description": "Verified provider status. Only admins can set verified or rejected."
+        },
+        "verificationSpecialty": {
+          "type": "string",
+          "description": "Specialty declared for verification."
+        },
+        "verificationNote": {
+          "type": "string",
+          "description": "Review or credential note."
+        },
+        "verifiedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when verified by an admin."
+        },
+        "acceptingBookings": {
+          "type": "boolean",
+          "description": "Whether the practitioner is currently accepting new bookings."
+        },
+        "availabilityDays": {
+          "type": "array",
+          "description": "Days of week (1=Mon..7=Sun) available for sessions (max 7)."
+        },
+        "availabilityStart": {
+          "type": "integer",
+          "description": "Start hour (0..23) of availability window."
+        },
+        "availabilityEnd": {
+          "type": "integer",
+          "description": "End hour (1..24) of availability window."
+        },
+        "availabilityNote": {
+          "type": "string",
+          "description": "Optional note about scheduling or modality."
+        },
+        "availabilitySummary": {
+          "type": "string",
+          "description": "Compact formatted availability summary for profile display."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Explicit directory visibility marker (always true for community profiles)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "alias", "role", "verificationStatus", "isPublic", "createdAt", "updatedAt"]
+    },
+    "Post": {
+      "title": "Post",
+      "description": "Community feed post shared across devices.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the post author."
+        },
+        "authorAlias": {
+          "type": "string",
+          "description": "Author alias snapshot."
+        },
+        "authorPractice": {
+          "type": "string",
+          "description": "Author practice snapshot."
+        },
+        "authorAvatarUri": {
+          "type": "string",
+          "description": "Optional avatar URI snapshot."
+        },
+        "category": {
+          "type": "string",
+          "description": "Post category label."
+        },
+        "content": {
+          "type": "string",
+          "description": "Text content of the post."
+        },
+        "imageUris": {
+          "type": "array",
+          "description": "Optional list of up to 4 HTTPS or drawable image URIs."
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["community"],
+          "description": "Explicit visibility scope for list queries."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["authorId", "authorAlias", "category", "content", "visibility", "createdAt", "updatedAt"]
+    },
+    "RitualService": {
+      "title": "RitualService",
+      "description": "Practitioner service listing (mentoría, lectura, taller, ritual).",
+      "type": "object",
+      "properties": {
+        "practitionerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the practitioner."
+        },
+        "practitionerAlias": {
+          "type": "string",
+          "description": "Practitioner alias snapshot."
+        },
+        "practitionerPractice": {
+          "type": "string",
+          "description": "Practitioner specialty."
+        },
+        "practitionerAvatarUri": {
+          "type": "string",
+          "description": "Optional avatar URI."
+        },
+        "title": {
+          "type": "string",
+          "description": "Service title."
+        },
+        "ritualType": {
+          "type": "string",
+          "description": "Service category/type label."
+        },
+        "description": {
+          "type": "string",
+          "description": "Detailed service description."
+        },
+        "priceClp": {
+          "type": "integer",
+          "description": "Service fee in Chilean Pesos (CLP)."
+        },
+        "durationMinutes": {
+          "type": "integer",
+          "description": "Estimated session duration in minutes."
+        },
+        "modality": {
+          "type": "string",
+          "description": "Delivery modality (Online, Presencial, etc.)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "archived"],
+          "description": "Listing status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["practitionerId", "practitionerAlias", "title", "ritualType", "priceClp", "durationMinutes", "modality", "status", "createdAt", "updatedAt"]
+    },
+    "RitualRequest": {
+      "title": "RitualRequest",
+      "description": "Direct booking/hiring request between client and practitioner.",
+      "type": "object",
+      "properties": {
+        "serviceId": {
+          "type": "string",
+          "description": "ID of the requested RitualService."
+        },
+        "serviceTitle": {
+          "type": "string",
+          "description": "Title snapshot of the requested service."
+        },
+        "ritualType": {
+          "type": "string",
+          "description": "Service type snapshot."
+        },
+        "practitionerId": {
+          "type": "string",
+          "description": "UID of the practitioner receiving the request."
+        },
+        "practitionerAlias": {
+          "type": "string",
+          "description": "Practitioner alias snapshot."
+        },
+        "clientId": {
+          "type": "string",
+          "description": "UID of the client sending the request."
+        },
+        "clientAlias": {
+          "type": "string",
+          "description": "Client alias snapshot."
+        },
+        "priceClp": {
+          "type": "integer",
+          "description": "Agreed price snapshot in CLP."
+        },
+        "note": {
+          "type": "string",
+          "description": "Client hiring note."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted", "completed", "rejected"],
+          "description": "Current booking lifecycle status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["serviceId", "serviceTitle", "ritualType", "practitionerId", "practitionerAlias", "clientId", "clientAlias", "priceClp", "status", "createdAt", "updatedAt"]
+    },
+    "DirectMessage": {
+      "title": "DirectMessage",
+      "description": "Private 1-to-1 message visible strictly to its two participants.",
+      "type": "object",
+      "properties": {
+        "conversationKey": {
+          "type": "string",
+          "description": "Deterministic sorted key uidA__uidB."
+        },
+        "participantUids": {
+          "type": "array",
+          "description": "Strictly 2-element list of participant UIDs."
+        },
+        "senderId": {
+          "type": "string",
+          "description": "UID of the sender."
+        },
+        "recipientId": {
+          "type": "string",
+          "description": "UID of the recipient."
+        },
+        "senderAlias": {
+          "type": "string",
+          "description": "Sender alias snapshot."
+        },
+        "senderAvatarUri": {
+          "type": "string",
+          "description": "Optional sender avatar URI."
+        },
+        "content": {
+          "type": "string",
+          "description": "Message body."
+        },
+        "imageUri": {
+          "type": "string",
+          "description": "Optional HTTPS image URL or reference."
+        },
+        "audioUri": {
+          "type": "string",
+          "description": "Optional HTTPS audio URL or reference."
+        },
+        "audioDurationMs": {
+          "type": "integer",
+          "description": "Optional voice message duration in milliseconds (0..180000)."
+        },
+        "replyToMessageId": {
+          "type": "string",
+          "description": "Optional quoted message ID."
+        },
+        "replyToSenderAlias": {
+          "type": "string",
+          "description": "Optional quoted sender alias."
+        },
+        "replyToPreview": {
+          "type": "string",
+          "description": "Optional quoted preview text."
+        },
+        "readByRecipient": {
+          "type": "boolean",
+          "description": "Whether the recipient has read the message."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "editedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional server timestamp when edited by sender."
+        }
+      },
+      "required": ["conversationKey", "participantUids", "senderId", "recipientId", "senderAlias", "content", "readByRecipient", "createdAt"]
+    },
+    "ModerationReport": {
+      "title": "ModerationReport",
+      "description": "Abuse/safety report. Any signed-in user may create; only admins may list or resolve.",
+      "type": "object",
+      "properties": {
+        "reporterId": {
+          "type": "string",
+          "description": "UID of the reporting user."
+        },
+        "reporterAlias": {
+          "type": "string",
+          "description": "Alias snapshot of reporter."
+        },
+        "targetType": {
+          "type": "string",
+          "enum": ["post", "comment", "message", "dm_message", "ritual_service", "user"],
+          "description": "Type of reported entity."
+        },
+        "targetId": {
+          "type": "string",
+          "description": "ID of reported entity."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Report reason label."
+        },
+        "details": {
+          "type": "string",
+          "description": "Additional details provided by reporter."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "reviewed", "actioned", "dismissed"],
+          "description": "Moderation status."
+        },
+        "resolutionNote": {
+          "type": "string",
+          "description": "Admin resolution note."
+        },
+        "resolvedByUid": {
+          "type": "string",
+          "description": "Admin UID who resolved the report."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "resolvedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional server timestamp when resolved by admin."
+        }
+      },
+      "required": ["reporterId", "reporterAlias", "targetType", "targetId", "reason", "status", "createdAt"]
+    },
+    "VerificationRequest": {
+      "title": "VerificationRequest",
+      "description": "Practitioner verification application. Only admins can list or approve/reject.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Applicant Firebase Auth UID matching doc ID."
+        },
+        "alias": {
+          "type": "string",
+          "description": "Applicant alias."
+        },
+        "specialty": {
+          "type": "string",
+          "description": "Declared specialty."
+        },
+        "note": {
+          "type": "string",
+          "description": "Credentials/background note."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "verified", "rejected"],
+          "description": "Review state. Users may only submit pending; admins approve/reject."
+        },
+        "reviewNote": {
+          "type": "string",
+          "description": "Admin review feedback."
+        },
+        "reviewedByUid": {
+          "type": "string",
+          "description": "Admin UID who reviewed the request."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "reviewedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional server timestamp when reviewed."
+        }
+      },
+      "required": ["userId", "alias", "specialty", "status", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Server-managed administrator membership document (read-only to owner/admin; client writes denied).",
+      "type": "object",
+      "properties": {
+        "active": {
+          "type": "boolean",
+          "description": "Whether this admin entry is active."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional administrative note."
+        }
+      },
+      "required": ["active"]
+    },
+    "PostLike": {
+      "title": "PostLike",
+      "description": "Like marker owned by a single user on a post.",
+      "type": "object",
+      "properties": {
+        "postId": { "type": "string" },
+        "userId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["postId", "userId", "createdAt"]
+    },
+    "PostComment": {
+      "title": "PostComment",
+      "description": "Comment under a community post.",
+      "type": "object",
+      "properties": {
+        "postId": { "type": "string" },
+        "authorId": { "type": "string" },
+        "authorAlias": { "type": "string" },
+        "authorAvatarUri": { "type": "string" },
+        "content": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["postId", "authorId", "authorAlias", "content", "createdAt"]
+    },
+    "Group": {
+      "title": "Group",
+      "description": "Community group shared across devices.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "focus": { "type": "string" },
+        "isApprovalRequired": { "type": "boolean" },
+        "adminId": { "type": "string" },
+        "adminAlias": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["community"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "isApprovalRequired", "adminId", "adminAlias", "visibility", "createdAt", "updatedAt"]
+    },
+    "GroupMember": {
+      "title": "GroupMember",
+      "description": "Group membership record.",
+      "type": "object",
+      "properties": {
+        "groupId": { "type": "string" },
+        "userId": { "type": "string" },
+        "alias": { "type": "string" },
+        "practice": { "type": "string" },
+        "avatarUri": { "type": "string" },
+        "role": { "type": "string", "enum": ["member", "admin"] },
+        "status": { "type": "string", "enum": ["pending", "active"] },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["groupId", "userId", "role", "status", "joinedAt"]
+    },
+    "GroupMessage": {
+      "title": "GroupMessage",
+      "description": "Message inside a community group chat.",
+      "type": "object",
+      "properties": {
+        "groupId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderAlias": { "type": "string" },
+        "senderAvatarUri": { "type": "string" },
+        "content": { "type": "string" },
+        "imageUri": { "type": "string" },
+        "audioUri": { "type": "string" },
+        "audioDurationMs": { "type": "integer" },
+        "isPinned": { "type": "boolean" },
+        "replyToMessageId": { "type": "string" },
+        "replyToSenderAlias": { "type": "string" },
+        "replyToPreview": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "editedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["groupId", "senderId", "content", "createdAt"]
+    },
+    "BlockedUser": {
+      "title": "BlockedUser",
+      "description": "Owner-only blocked user record under /users/{userId}/blockedUsers/{blockedId}.",
+      "type": "object",
+      "properties": {
+        "blockedId": { "type": "string" },
+        "alias": { "type": "string" },
+        "practice": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["blockedId", "alias", "createdAt"]
+    },
+    "FcmToken": {
+      "title": "FcmToken",
+      "description": "Owner-only FCM device registration token under /users/{userId}/fcmTokens/{tokenId}.",
+      "type": "object",
+      "properties": {
+        "token": { "type": "string" },
+        "platform": { "type": "string", "enum": ["android", "ios", "web"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["token", "platform", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/PrivateUser" },
+      "description": "Private account metadata containing email (owner or admin only)."
+    },
+    "/users/{userId}/blockedUsers/{blockedId}": {
+      "schema": { "$ref": "#/entities/BlockedUser" },
+      "description": "Owner-only list of blocked users across devices."
+    },
+    "/users/{userId}/fcmTokens/{tokenId}": {
+      "schema": { "$ref": "#/entities/FcmToken" },
+      "description": "Owner-only FCM push notification device tokens."
+    },
+    "/public_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Non-PII community profiles discoverable by signed-in users."
+    },
+    "/posts/{postId}": {
+      "schema": { "$ref": "#/entities/Post" },
+      "description": "Shared community feed posts."
+    },
+    "/posts/{postId}/likes/{userId}": {
+      "schema": { "$ref": "#/entities/PostLike" },
+      "description": "Per-user like markers on posts."
+    },
+    "/posts/{postId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/PostComment" },
+      "description": "Comments under community posts."
+    },
+    "/groups/{groupId}": {
+      "schema": { "$ref": "#/entities/Group" },
+      "description": "Shared community groups."
+    },
+    "/groups/{groupId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/GroupMember" },
+      "description": "Membership entries and pending join requests for a group."
+    },
+    "/groups/{groupId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/GroupMessage" },
+      "description": "Group chat messages with optional image and quoted reply."
+    },
+    "/ritual_services/{serviceId}": {
+      "schema": { "$ref": "#/entities/RitualService" },
+      "description": "Shared practitioner services (mentorías, lecturas, talleres, rituales)."
+    },
+    "/ritual_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/RitualRequest" },
+      "description": "Direct hiring requests scoped strictly to client, practitioner, and admins."
+    },
+    "/direct_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/DirectMessage" },
+      "description": "Private direct messages scoped strictly to the two participants."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ModerationReport" },
+      "description": "Community moderation reports (create by signed-in user; list/resolve by admins only)."
+    },
+    "/verifications/{userId}": {
+      "schema": { "$ref": "#/entities/VerificationRequest" },
+      "description": "Practitioner verification requests (owner submits pending; admins list and approve/reject)."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Read-only admin registry managed solely via Firebase Console or Admin SDK."
+    }
+  }
+}

@@ -1,0 +1,22 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Public media uploaded by authenticated users (avatars, covers, posts, group images, DMs)
+    match /users/{userId}/{folder}/{fileName} {
+      allow read: if request.auth != null && folder in ['profile', 'posts', 'groups', 'dms', 'audio'];
+      allow write: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.size < 5 * 1024 * 1024
+        && (
+          (folder in ['profile', 'posts', 'groups', 'dms'] && request.resource.contentType.matches('image/.*')) ||
+          (folder == 'audio' && request.resource.contentType.matches('audio/.*'))
+        );
+      allow delete: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Default deny everything else
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
